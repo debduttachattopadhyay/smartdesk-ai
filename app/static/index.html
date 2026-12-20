@@ -49,7 +49,9 @@
 <script>
 const $ = id => document.getElementById(id);
 const log = $('log');
-let sid = crypto.randomUUID(), busy = false;
+// crypto.randomUUID() only exists on https or localhost, so build the session ID from getRandomValues().
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+let sid = newId(), busy = false;
 const EXAMPLES = ['How do I reset my password?', 'How many vacation days do I get?', 'Can I get a Linux laptop?', 'Check my tickets, alice@acme.example'];
 const scroll = () => log.scrollTop = log.scrollHeight;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -127,7 +129,7 @@ async function send(msg) {
   setBusy(false); $('q').focus();
 }
 $('f').onsubmit = e => { e.preventDefault(); if (busy) return; const m = $('q').value.trim(); $('q').value = ''; send(m); };
-$('reset').onclick = () => { fetch('/sessions/' + sid, { method:'DELETE' }).catch(() => {}); sid = crypto.randomUUID(); greet(); };
+$('reset').onclick = () => { fetch('/sessions/' + sid, { method:'DELETE' }).catch(() => {}); sid = newId(); greet(); };
 for (const x of EXAMPLES) { const b = el('button', 'ghost', x); b.type = 'button'; b.onclick = () => send(x); $('chips').append(b); }
 function greet() { log.replaceChildren(); add("Hi! I'm SmartDesk AI. Ask me about passwords, VPN, leave, expenses and more, or ask about a ticket.", 'a'); }
 greet();
