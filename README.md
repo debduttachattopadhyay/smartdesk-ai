@@ -24,7 +24,7 @@
 16. [Step 11 — Tests](#step-11--tests)
 17. [Step 12 — Evaluation pipeline](#step-12--evaluation-pipeline)
 18. [Step 13 — Run it and demo script](#step-13--run-it-and-demo-script)
-19. [Rubric mapping, limitations and next steps](#rubric-mapping-limitations-and-next-steps)
+19. [Rubric mapping](#rubric-mapping)
 
 ---
 
@@ -355,7 +355,7 @@ uvicorn app.main:app --reload     # start API + UI
 
 ---
 
-## Rubric mapping, limitations and next steps
+## Rubric mapping
 
 ### How this maps to the brief
 
@@ -370,16 +370,3 @@ uvicorn app.main:app --reload     # start API + UI
 | Status lookup (read) with disambiguation | `lookup_tickets` and `get_ticket_details`; seeded multi-ticket user |
 | External ticketing API | GitHub Issues (fine-grained PAT); mock fallback for partial credit |
 | Evaluation (bonus) | `eval/run_eval.py` ablations and LangSmith tracing |
-
-### Known limitations (worth stating honestly in the report)
-- **No authentication:** the email is self-declared. In production, take the email from SSO (e.g. Entra ID / Okta) instead of asking for it.
-- **In-memory sessions:** they're lost on restart and not shared across workers. Use Redis in production.
-- **Ticket lookup scans the issue list:** fine for hundreds of issues. At scale, use GitHub search or a dedicated ticketing DB.
-- **Thresholds are tuned for `text-embedding-3-small`:** re-calibrate if you change the embedding model.
-- **The grader adds about 1 LLM call per question:** you could skip it when `top_dense_score` is very high *and* BM25 agrees, but near-misses show why that's risky.
-
-### Next steps
-- Stream responses (FastAPI `StreamingResponse` with `llm.stream`).
-- Feedback buttons (👍/👎) logged to LangSmith datasets.
-- Auto-suggest KB articles to the support team from resolved tickets, so the gaps get closed over time.
-- Swap GitHub Issues for Jira (`POST /rest/api/3/issue`, basic auth with email and API token) behind the same `TicketClient` interface.
