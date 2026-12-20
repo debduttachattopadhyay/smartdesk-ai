@@ -13,7 +13,6 @@
 4. [Escalation logic (how the agent knows it doesn't know)](#4-escalation-logic)
 5. [Project structure](#5-project-structure)
 6. [Step 1 — Environment setup](#step-1--environment-setup)
-7. [Step 2 — Configuration](#step-2--configuration)
 8. [Step 3 — Knowledge base (with deliberate gaps)](#step-3--knowledge-base-with-deliberate-gaps)
 9. [Step 4 — Ingestion into ChromaDB](#step-4--ingestion-into-chromadb)
 10. [Step 5 — Hybrid retriever (dense + BM25 + RRF)](#step-5--hybrid-retriever-dense--bm25--rrf)
@@ -237,64 +236,6 @@ GITHUB_REPO=your-user/smartdesk-tickets
 # LANGSMITH_TRACING=true
 # LANGSMITH_API_KEY=lsv2_...
 # LANGSMITH_PROJECT=smartdesk-ai
-```
-
-### GitHub Issues setup (for live ticketing)
-
-1. Create a **private** repo, e.g. `smartdesk-tickets`. Keep it private because issues will contain employee emails.
-2. Go to GitHub → Settings → Developer settings → **Fine-grained personal access tokens** → Generate new token.
-   - Repository access: *Only select repositories* → `smartdesk-tickets`
-   - Permissions: **Issues: Read and write**, Metadata: Read-only
-3. Put the token in `GITHUB_TOKEN`, put `your-user/smartdesk-tickets` in `GITHUB_REPO`, and set `TICKET_BACKEND=github`.
-4. Optional: create the labels `status:in-progress` and `status:waiting-on-employee`. The support team applies these to show progress. When an issue is closed, the agent reports it as *Resolved*.
-
----
-
-## Step 2 — Configuration
-
-### `app/config.py`
-
-```python
-from typing import Literal
-
-from dotenv import load_dotenv
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
-load_dotenv()  # also exports keys to os.environ for SDKs / LangSmith
-
-
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
-    # LLM / embeddings
-    anthropic_api_key: str = ""
-    openai_api_key: str = ""
-    llm_model: str = "claude-sonnet-5-5"
-    embedding_model: str = "text-embedding-3-small"
-
-    # Storage
-    kb_path: str = "./data/knowledge_base.json"
-    chroma_dir: str = "./chroma_db"
-    chroma_collection: str = "smartdesk_kb"
-
-    # Retrieval + escalation
-    search_mode: Literal["dense", "bm25", "hybrid"] = "hybrid"
-    top_k: int = 4
-    low_threshold: float = 0.30
-    high_threshold: float = 0.55
-    grader_enabled: bool = True
-
-    # Ticketing
-    ticket_backend: Literal["mock", "github"] = "mock"
-    github_token: str = ""
-    github_repo: str = ""
-    mock_ticket_file: str = "./data/mock_tickets.json"
-
-    # Agent
-    max_agent_steps: int = 6
-
-
-settings = Settings()
 ```
 
 ---
