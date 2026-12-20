@@ -1,0 +1,6 @@
+.env
+.venv/
+chroma_db/
+data/mock_tickets.json
+__pycache__/
+.pytest_cache/

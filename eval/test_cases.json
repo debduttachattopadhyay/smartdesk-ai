@@ -1,0 +1,27 @@
+[
+  {"question": "How do I reset my password?", "answerable": true, "expected_id": "IT-001", "type": "answerable"},
+  {"question": "My account got locked after too many tries, what now?", "answerable": true, "expected_id": "IT-002", "type": "answerable"},
+  {"question": "How do I set up GlobalProtect on my Mac?", "answerable": true, "expected_id": "IT-004", "type": "answerable"},
+  {"question": "VPN keeps dropping at the hotel", "answerable": true, "expected_id": "IT-005", "type": "answerable"},
+  {"question": "I clicked a link in a suspicious email", "answerable": true, "expected_id": "IT-013", "type": "answerable"},
+  {"question": "Can I get two monitors for home?", "answerable": true, "expected_id": "IT-017", "type": "answerable"},
+  {"question": "How many vacation days do I get per year?", "answerable": true, "expected_id": "HR-001", "type": "answerable"},
+  {"question": "What's the deadline to submit expenses in Concur?", "answerable": true, "expected_id": "HR-007", "type": "answerable"},
+  {"question": "How long is maternity leave?", "answerable": true, "expected_id": "HR-004", "type": "answerable"},
+  {"question": "When do I get paid each month?", "answerable": true, "expected_id": "HR-013", "type": "answerable"},
+  {"question": "What do I need to do in my first week?", "answerable": true, "expected_id": "HR-012", "type": "answerable"},
+  {"question": "How much is the referral bonus for an engineer?", "answerable": true, "expected_id": "HR-018", "type": "answerable"},
+
+  {"question": "What's on the canteen menu today?", "answerable": false, "type": "out_of_scope"},
+  {"question": "Who won the football match last night?", "answerable": false, "type": "out_of_scope"},
+  {"question": "Does Acme offer relocation assistance?", "answerable": false, "type": "gap"},
+  {"question": "How do my stock options vest?", "answerable": false, "type": "gap"},
+  {"question": "Is there a sabbatical program?", "answerable": false, "type": "gap"},
+  {"question": "Does the company sponsor work visas?", "answerable": false, "type": "gap"},
+  {"question": "Do we get a gym membership?", "answerable": false, "type": "gap"},
+
+  {"question": "Can I get a Linux laptop instead of Windows?", "answerable": false, "type": "near_miss"},
+  {"question": "How do I set up the VPN on my iPad?", "answerable": false, "type": "near_miss"},
+  {"question": "How many days of unpaid leave can I take?", "answerable": false, "type": "near_miss"},
+  {"question": "What's the meal per diem for international trips?", "answerable": false, "type": "near_miss"}
+]
