@@ -288,8 +288,8 @@ Both backends implement the same interface, so the agent never knows which one i
 | `GET` | `/` | – | Chat UI |
 | `GET` | `/health` | – | Backend and search-mode info |
 | `POST` | `/chat` | `{session_id, message}` | `{reply, pending_ticket, sources}` |
-| `GET` | `/reports/gaps` | `?days=7` (1–90) | Knowledge-gap report page (password) |
-| `GET` | `/reports/gaps.json` | `?days=7` (1–90) | The same report as JSON (password) |
+| `GET` | `/reports/gaps` | `?days=7` (1–90) | Knowledge-gap report page |
+| `GET` | `/reports/gaps.json` | `?days=7` (1–90) | The same report as JSON |
 | `POST` | `/tickets/confirm` | `{session_id, approve}` | `{reply, ticket}` |
 | `DELETE` | `/sessions/{session_id}` | – | Resets the conversation |
 
@@ -303,7 +303,7 @@ Open `/reports/gaps` to see what the knowledge base couldn't answer, split into 
 - **Grouping:** similar wordings are merged using embeddings (cosine 0.60 or higher). On a small set of paraphrases, a lower cutoff merged more real duplicates but also more different topics. The report lists the merged wordings so mistakes are visible.
 - **Ranking:** by number of conversations, so one person repeating a question can't push it to the top.
 - **Privacy:** no email, session ID or chat history is stored, and emails and long numbers are removed from the text. Names are not removed. Entries are deleted after 90 days, the next time a gap is logged.
-- **Access:** the report is off until `REPORT_PASSWORD` is set in `.env`. Any username works.
+- **Access:** anyone with the link can open the report, with no sign-in. To restrict it, set `REPORT_PASSWORD` in `.env` and restart; any username works.
 - **Not included:** cases where the policy allows a question but the model still says "I don't know", and off-topic questions the agent declines without searching. The report is a web page; it isn't emailed.
 
 Code: `app/gaps.py` (log, grouping, ranking) and `app/gap_page.py` (page).
@@ -321,7 +321,7 @@ Code: `app/gaps.py` (log, grouping, ranking) and `app/gap_page.py` (page).
 These run offline: no API keys are needed, because the grader is disabled and the mock backend is used.
 
 - **`tests/test_escalation.py`**: checks the no-result fallback and the score thresholds.
-- **`tests/test_gaps.py`**: checks what is logged, grouping, ranking, redaction, retention and the report password.
+- **`tests/test_gaps.py`**: checks what is logged, grouping, ranking, redaction, retention and report access.
 - **`tests/test_tickets.py`**: checks email validation, ticket creation and lookup, and users with several tickets.
 
 Run: `pytest -q`

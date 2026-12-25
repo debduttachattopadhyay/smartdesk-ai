@@ -121,12 +121,13 @@ def ask(client):
     return client.post("/chat", json={"session_id": "browser-id", "message": "Linux?"}).json()["reply"]
 
 
-def test_chat_logs_gap_and_report_needs_password(chat_client, gaps, monkeypatch):
+def test_chat_logs_gap_and_report_is_open_unless_password_set(chat_client, gaps, monkeypatch):
     assert ask(chat_client) == "I don't know."
     assert "browser-id" not in str(gaps.rows(7))
     for path in ("/reports/gaps", "/reports/gaps.json"):
         monkeypatch.setattr(settings, "report_password", "")
-        assert chat_client.get(path, auth=("x", "")).status_code == 404
+        is_open = chat_client.get(path)
+        assert is_open.status_code == 200 and "Linux laptop?" in is_open.text
         monkeypatch.setattr(settings, "report_password", "s3cret")
         assert chat_client.get(path).status_code == 401
         assert chat_client.get(path, auth=("x", "wrong")).status_code == 401

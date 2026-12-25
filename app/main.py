@@ -2,6 +2,7 @@ import logging
 import re
 import secrets
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
@@ -31,7 +32,9 @@ NO = re.compile(r"^\s*(no|n|cancel|discard)[\s.!]*$", re.I)
 async def lifespan(app: FastAPI):
     retriever = HybridRetriever()
     STATE["gaps"] = GapLog(settings.gap_db, settings.gap_retention_days)
-    STATE["embed"] = retriever.vs.embeddings.embed_documents
+    # Cached so that refreshing the report doesn't pay for the same embeddings again
+    cached = lru_cache(maxsize=8)(lambda texts: retriever.vs.embeddings.embed_documents(list(texts)))
+    STATE["embed"] = lambda texts: cached(tuple(texts))
     STATE["agent"] = SmartDeskAgent(retriever, EscalationPolicy(), get_ticket_client(), STATE["gaps"])
     yield
 
@@ -72,9 +75,9 @@ def health():
 
 
 def require_report_access(cred: HTTPBasicCredentials | None = Depends(HTTPBasic(auto_error=False))):
-    """The report shows what employees asked, so it needs a password (any username)."""
+    """The report is open to anyone with the link unless REPORT_PASSWORD is set (any username)."""
     if not settings.report_password:
-        raise HTTPException(404, "The report is off. Set REPORT_PASSWORD to turn it on.")
+        return
     if not cred or not secrets.compare_digest(cred.password.encode(), settings.report_password.encode()):
         raise HTTPException(401, "Password required", headers={"WWW-Authenticate": 'Basic realm="SmartDesk reports"'})
 

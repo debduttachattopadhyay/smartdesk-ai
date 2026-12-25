@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     github_repo: str = ""
     mock_ticket_file: str = str(BASE_DIR / "data" / "mock_tickets.json")
 
-    # Knowledge-gap report (an empty password turns the report off)
+    # Knowledge-gap report (open to anyone with the link unless a password is set)
     gap_db: str = str(BASE_DIR / "data" / "gaps.db")
     gap_retention_days: int = 90
     gap_similarity: float = 0.60  # questions at least this similar are grouped
