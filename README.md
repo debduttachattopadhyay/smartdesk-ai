@@ -3,7 +3,7 @@
 
 **Stack:** Anthropic Claude (LLM) · LangChain (tool calling) · OpenAI (embeddings) · ChromaDB (vector store) · BM25 (sparse search) · FastAPI (API + web UI) · GitHub Issues (ticketing, with a mock fallback)
 
-**Live demo:** http://98.84.113.123/ (live since December 20, 2026, on AWS EC2; the lab server is temporary, so the link may stop working)
+**Live demo:** http://44.220.151.76/ (live since December 20, 2026, on AWS EC2; the lab server is temporary, so the link may stop working)
 
 ---
 
