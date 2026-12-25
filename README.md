@@ -155,6 +155,8 @@ smartdesk-ai/
 │   ├── __init__.py
 │   ├── config.py
 │   ├── main.py                    # FastAPI app
+│   ├── gaps.py                    # knowledge-gap log, grouping, ranking
+│   ├── gap_page.py                # report page
 │   ├── kb/
 │   │   ├── __init__.py
 │   │   ├── loader.py
@@ -286,10 +288,25 @@ Both backends implement the same interface, so the agent never knows which one i
 | `GET` | `/` | – | Chat UI |
 | `GET` | `/health` | – | Backend and search-mode info |
 | `POST` | `/chat` | `{session_id, message}` | `{reply, pending_ticket, sources}` |
+| `GET` | `/reports/gaps` | `?days=7` (1–90) | Knowledge-gap report page (password) |
+| `GET` | `/reports/gaps.json` | `?days=7` (1–90) | The same report as JSON (password) |
 | `POST` | `/tickets/confirm` | `{session_id, approve}` | `{reply, ticket}` |
 | `DELETE` | `/sessions/{session_id}` | – | Resets the conversation |
 
 - **`app/main.py`**: the FastAPI app and the endpoints above.
+
+### Knowledge-gap report
+
+Open `/reports/gaps` to see what the knowledge base couldn't answer, split into IT, HR and "To triage", with the most-asked topics first.
+
+- **What is logged:** each search the escalation policy rejects. Answered questions and grader outages are not logged. The text is the agent's search phrase, which may be shorter than what the employee typed.
+- **Grouping:** similar wordings are merged using embeddings (cosine 0.60 or higher). On a small set of paraphrases, a lower cutoff merged more real duplicates but also more different topics. The report lists the merged wordings so mistakes are visible.
+- **Ranking:** by number of conversations, so one person repeating a question can't push it to the top.
+- **Privacy:** no email, session ID or chat history is stored, and emails and long numbers are removed from the text. Names are not removed. Entries are deleted after 90 days, the next time a gap is logged.
+- **Access:** the report is off until `REPORT_PASSWORD` is set in `.env`. Any username works.
+- **Not included:** cases where the policy allows a question but the model still says "I don't know", and off-topic questions the agent declines without searching. The report is a web page; it isn't emailed.
+
+Code: `app/gaps.py` (log, grouping, ranking) and `app/gap_page.py` (page).
 
 ---
 
@@ -304,6 +321,7 @@ Both backends implement the same interface, so the agent never knows which one i
 These run offline: no API keys are needed, because the grader is disabled and the mock backend is used.
 
 - **`tests/test_escalation.py`**: checks the no-result fallback and the score thresholds.
+- **`tests/test_gaps.py`**: checks what is logged, grouping, ranking, redaction, retention and the report password.
 - **`tests/test_tickets.py`**: checks email validation, ticket creation and lookup, and users with several tickets.
 
 Run: `pytest -q`
@@ -345,16 +363,16 @@ The final config gave the same result in three runs.
 
 ### What this could mean for the business
 
-These are proposals based on the results. They are not built yet.
+The first feature is now built. The others are proposals based on the results.
 
 | Priority | Feature | Evidence | Business value | How to measure it |
 |---|---|---|---|---|
-| 1 | **Knowledge-gap report:** log each "I don't know", group by topic, and send HR and IT a weekly list of policies to write | 9 of the 11 unanswerable questions are genuine HR/IT topics, not noise | Turns every miss into a content backlog, so the same question stops becoming a ticket | Repeat questions per gap; tickets avoided after an entry is added |
+| 1 | **Knowledge-gap report ([built](#knowledge-gap-report)):** log each "I don't know", group by topic, and show HR and IT a weekly list of policies to write | 9 of the 11 unanswerable questions are genuine HR/IT topics, not noise | Turns every miss into a content backlog, so the same question stops becoming a ticket | Repeat questions per gap; tickets avoided after an entry is added |
 | 2 | **Partial answers for near misses:** "We cover VPN on Windows and Mac, but not iPad", plus a ticket sent to the right team | The grader caught 4/4 and gives a reason each time | A more useful reply than a flat "I don't know", and better tickets for support | Share of near misses that become tickets; time to resolve |
 | 3 | **Quality gate for changes:** run this eval whenever the knowledge base, prompt or model changes, and block the release if any false answer appears | Removing one layer moves the false-answer rate from 0% to 64% | Policy content can be updated often without silently breaking trust | False-answer rate per release |
 | 4 | **Stricter handling of sensitive topics:** pay, leave and visa answers get a second check or human review | The highest-scoring wrong pass was a leave question (0.60) | Fewer wrong answers where a mistake costs money or creates legal risk | False answers by topic |
 
-**Recommended next step:** the knowledge-gap report. The policy already returns the decision and the reason for each question, so it mainly needs logging and a summary view.
+**Recommended next step:** partial answers for near misses. The grader already returns the reason, and the gap report will show which near misses come up most.
 
 ### Limits of this evaluation
 

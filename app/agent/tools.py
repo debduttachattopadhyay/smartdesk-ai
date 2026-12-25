@@ -1,5 +1,7 @@
 import json
+import logging
 import threading
+import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -8,9 +10,13 @@ from langchain_core.messages import BaseMessage
 from langchain_core.tools import tool
 from pydantic import ValidationError
 
+from app.gaps import GapLog
 from app.rag.escalation import EscalationPolicy
 from app.rag.retriever import HybridRetriever
 from app.tickets.models import TicketClient, TicketDraft
+
+
+log = logging.getLogger("uvicorn.error")
 
 
 @dataclass
@@ -18,11 +24,12 @@ class Session:
     messages: list[BaseMessage] = field(default_factory=list)
     pending_ticket: TicketDraft | None = None
     last_sources: list[str] = field(default_factory=list)
+    gap_key: str = field(default_factory=lambda: uuid.uuid4().hex)  # counts conversations; not the browser's session ID
     lock: threading.Lock = field(default_factory=threading.Lock)  # one request per session at a time
 
 
 def build_tools(session: Session, retriever: HybridRetriever,
-                policy: EscalationPolicy, tickets: TicketClient):
+                policy: EscalationPolicy, tickets: TicketClient, gaps: GapLog | None = None):
     """Tools are built per request so they can close over the session."""
 
     @tool
@@ -33,6 +40,11 @@ def build_tools(session: Session, retriever: HybridRetriever,
         decision = policy.assess(query, result)
         if not decision.answerable:
             session.last_sources = []
+            if gaps:
+                try:
+                    gaps.record(query, result, decision, session.gap_key)
+                except Exception:  # reporting must never break the chat
+                    log.exception("Could not log a knowledge gap")
             return json.dumps({
                 "answerable": False,
                 "confidence": decision.confidence,

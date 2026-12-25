@@ -3,6 +3,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.tools import Session, build_tools
 from app.config import settings
+from app.gaps import GapLog
 from app.llm import get_chat_model
 from app.rag.escalation import EscalationPolicy
 from app.rag.retriever import HybridRetriever
@@ -17,8 +18,9 @@ def message_text(msg: AIMessage) -> str:
 
 
 class SmartDeskAgent:
-    def __init__(self, retriever: HybridRetriever, policy: EscalationPolicy, tickets: TicketClient):
-        self.retriever, self.policy, self.tickets = retriever, policy, tickets
+    def __init__(self, retriever: HybridRetriever, policy: EscalationPolicy, tickets: TicketClient,
+                 gaps: GapLog | None = None):
+        self.retriever, self.policy, self.tickets, self.gaps = retriever, policy, tickets, gaps
         self.llm = get_chat_model()
 
     def chat(self, session: Session, user_message: str) -> str:
@@ -31,7 +33,7 @@ class SmartDeskAgent:
             raise
 
     def _run(self, session: Session, user_message: str) -> str:
-        tools = build_tools(session, self.retriever, self.policy, self.tickets)
+        tools = build_tools(session, self.retriever, self.policy, self.tickets, self.gaps)
         tool_map = {t.name: t for t in tools}
         llm = self.llm.bind_tools(tools)
 

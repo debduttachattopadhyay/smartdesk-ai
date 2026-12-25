@@ -1,15 +1,19 @@
 import logging
 import re
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
 from app.agent.agent import SmartDeskAgent
 from app.agent.tools import Session
 from app.config import settings
+from app.gap_page import render
+from app.gaps import GapLog, build_report
 from app.llm import active_model, active_provider
 from app.rag.escalation import EscalationPolicy
 from app.rag.retriever import HybridRetriever
@@ -25,7 +29,10 @@ NO = re.compile(r"^\s*(no|n|cancel|discard)[\s.!]*$", re.I)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    STATE["agent"] = SmartDeskAgent(HybridRetriever(), EscalationPolicy(), get_ticket_client())
+    retriever = HybridRetriever()
+    STATE["gaps"] = GapLog(settings.gap_db, settings.gap_retention_days)
+    STATE["embed"] = retriever.vs.embeddings.embed_documents
+    STATE["agent"] = SmartDeskAgent(retriever, EscalationPolicy(), get_ticket_client(), STATE["gaps"])
     yield
 
 
@@ -62,6 +69,34 @@ def index():
 def health():
     return {"status": "ok", "search_mode": settings.search_mode,
             "ticket_backend": settings.ticket_backend, "llm_provider": active_provider(), "model": active_model()}
+
+
+def require_report_access(cred: HTTPBasicCredentials | None = Depends(HTTPBasic(auto_error=False))):
+    """The report shows what employees asked, so it needs a password (any username)."""
+    if not settings.report_password:
+        raise HTTPException(404, "The report is off. Set REPORT_PASSWORD to turn it on.")
+    if not cred or not secrets.compare_digest(cred.password.encode(), settings.report_password.encode()):
+        raise HTTPException(401, "Password required", headers={"WWW-Authenticate": 'Basic realm="SmartDesk reports"'})
+
+
+def gap_report(response: Response, days: int = Query(7, ge=1, le=90)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    rows = STATE["gaps"].rows(days)
+    try:
+        return build_report(rows, days, STATE.get("embed"), settings.gap_similarity)
+    except Exception:  # embeddings unavailable: still show the report, grouping identical wording only
+        log.exception("Could not group similar questions")
+        return build_report(rows, days, None, settings.gap_similarity)
+
+
+@app.get("/reports/gaps", response_class=HTMLResponse, dependencies=[Depends(require_report_access)])
+def gaps_page(report: dict = Depends(gap_report)):
+    return render(report)
+
+
+@app.get("/reports/gaps.json", dependencies=[Depends(require_report_access)])
+def gaps_json(report: dict = Depends(gap_report)):
+    return report
 
 
 @app.post("/chat", response_model=ChatResponse)

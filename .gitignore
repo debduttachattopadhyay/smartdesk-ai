@@ -2,5 +2,6 @@
 .venv/
 chroma_db/
 data/mock_tickets.json
+data/gaps.db*
 __pycache__/
 .pytest_cache/

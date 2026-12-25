@@ -24,6 +24,7 @@ class Decision:
     confidence: Confidence
     reason: str
     chunks: list[RetrievedChunk] = field(default_factory=list)
+    error: bool = False  # the grader failed, so this says nothing about the knowledge base
 
 
 GRADER_SYSTEM = """You are a strict answerability grader for an IT/HR help desk.
@@ -77,7 +78,7 @@ class EscalationPolicy:
         try:
             grade = self._grade(query, result.chunks)
         except Exception as exc:  # grader failure → fail safe (escalate)
-            return Decision(False, confidence, f"Grader error, escalating to be safe: {exc}")
+            return Decision(False, confidence, f"Grader error, escalating to be safe: {exc}", error=True)
 
         if not grade.answerable:
             return Decision(False, confidence, f"Grader: {grade.reason}")
