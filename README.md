@@ -5,6 +5,8 @@
 
 **Live demo:** http://44.220.151.76/ (live since December 20, 2026, on AWS EC2; the lab server is temporary, so the link may stop working)
 
+**Eval result:** the grader cut false answers from 64% to 0% on a 23-question test set and caught 4 of 4 near misses. See the [results](#results) and [what they could mean for the business](#what-this-could-mean-for-the-business).
+
 ---
 
 ## Table of contents
@@ -313,18 +315,53 @@ Run: `pytest -q`
 - **`eval/test_cases.json`**: 23 test questions: 12 the knowledge base can answer and 11 it can't.
 - **`eval/run_eval.py`**: reports escalation accuracy, false-answer rate, false-escalation rate and retrieval hit rate for each search mode, with or without the grader.
 
-### Suggested ablation table for the report
+### Results
 
-Fill this in from your own runs:
+Run on December 25, 2026 with `gpt-4o` as the grader (the model the live demo uses), `text-embedding-3-small`, threshold 0.30 and top-k 4. The set has 23 questions: 12 the knowledge base can answer and 11 it can't.
 
-| Config | Hit@4 | Escalation acc. | False-answer rate | Near-miss caught |
+| Config | Hit@4 | Escalation accuracy | False-answer rate | False-escalation rate | Near misses caught |
+|---|---|---|---|---|---|
+| dense, threshold only | 12/12 | 70% | 64% (7/11) | 0% | 0/4 |
+| bm25, threshold only | 12/12 | 74% | 55% (6/11) | 0% | 0/4 |
+| hybrid, threshold only | 12/12 | 70% | 64% (7/11) | 0% | 0/4 |
+| dense + grader | 12/12 | 100% | 0% (0/11) | 0% | 4/4 |
+| bm25 + grader | 12/12 | 100% | 0% (0/11) | 0% | 4/4 |
+| **hybrid + grader (final)** | 12/12 | **100%** | **0% (0/11)** | 0% | **4/4** |
+
+- **False answer:** the policy lets a question through when it should say "I don't know". This is the costly error.
+- **False escalation:** the policy says "I don't know" when the answer is in the knowledge base.
+
+The final config gave the same result in three runs.
+
+**Is the grader being coached?** Its prompt uses Linux laptops and international travel as examples, and both are also near-miss test questions. With those examples removed, hybrid + grader still scored 100% and caught 4/4.
+
+### What the results show
+
+1. **Finding the right policy is not the hard part. Knowing when it doesn't answer the question is.** Every config retrieved the right entry 12 times out of 12, yet without the grader most unanswerable questions got through.
+2. **No threshold fixes this.** Answerable questions score 0.52–0.68, but "How many days of unpaid leave can I take?" scores 0.60 and isn't covered. The best possible cutoff on this set (about 0.52) still lets 3 of 11 through.
+3. **A high similarity score is not confidence.** Relocation (0.57), international per diem (0.57) and unpaid leave (0.60) all pass the 0.55 "high" mark, and none of them is covered.
+4. **The threshold still earns its place as a cost filter.** It rejected 4 of the 11 unanswerable questions without a grader call.
+5. **Hybrid search shows no advantage here.** All three modes find every answer, so this set is too easy to separate them.
+
+### What this could mean for the business
+
+These are proposals based on the results. They are not built yet.
+
+| Priority | Feature | Evidence | Business value | How to measure it |
 |---|---|---|---|---|
-| dense, threshold only | | | | |
-| bm25, threshold only | | | | |
-| hybrid, threshold only | | | | |
-| **hybrid + grader (final)** | | | | |
+| 1 | **Knowledge-gap report:** log each "I don't know", group by topic, and send HR and IT a weekly list of policies to write | 9 of the 11 unanswerable questions are genuine HR/IT topics, not noise | Turns every miss into a content backlog, so the same question stops becoming a ticket | Repeat questions per gap; tickets avoided after an entry is added |
+| 2 | **Partial answers for near misses:** "We cover VPN on Windows and Mac, but not iPad", plus a ticket sent to the right team | The grader caught 4/4 and gives a reason each time | A more useful reply than a flat "I don't know", and better tickets for support | Share of near misses that become tickets; time to resolve |
+| 3 | **Quality gate for changes:** run this eval whenever the knowledge base, prompt or model changes, and block the release if any false answer appears | Removing one layer moves the false-answer rate from 0% to 64% | Policy content can be updated often without silently breaking trust | False-answer rate per release |
+| 4 | **Stricter handling of sensitive topics:** pay, leave and visa answers get a second check or human review | The highest-scoring wrong pass was a leave question (0.60) | Fewer wrong answers where a mistake costs money or creates legal risk | False answers by topic |
 
-Expected pattern: the threshold-only configs **fail on near-misses** (Linux laptop, iPad VPN), because those score high. Adding the grader fixes them. That result justifies the layered design.
+**Recommended next step:** the knowledge-gap report. The policy already returns the decision and the reason for each question, so it mainly needs logging and a summary view.
+
+### Limits of this evaluation
+
+- **Small set:** with 0 false answers in 11 questions, the true rate could still be as high as about 24% (95% upper bound). The next version should use more questions, taken from real employee wording.
+- **Same author:** the questions and the knowledge base were written together, so real questions will be messier.
+- **What is measured:** the escalation decision and retrieval, not the wording of the final reply. The answering prompt (Layer 3b) is a further check that these numbers don't include.
+- **One grader model:** Claude is supported but was not measured here.
 
 **Bonus — LangSmith:** set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY` in `.env`. Every LangChain/Claude call, tool call and grader decision is then traced with no code changes. For Ragas or DeepEval, export `(question, answer, contexts)` triples from `/chat` and score *faithfulness* and *answer relevancy*.
 
